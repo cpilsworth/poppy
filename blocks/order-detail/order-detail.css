@@ -1,0 +1,105 @@
+.order-detail {
+  border: 1px solid var(--line-color);
+  border-radius: 4px;
+  padding: 24px;
+  background-color: var(--surface-color);
+}
+
+.order-detail .order-detail-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.order-detail .order-detail-ref {
+  margin: 0;
+  font-family: var(--heading-font-family);
+  font-size: var(--heading-font-size-m);
+}
+
+.order-detail .order-detail-status {
+  margin: 0;
+  border-radius: 2em;
+  padding: 2px 12px;
+  background-color: var(--warn-bg);
+  font-size: var(--body-font-size-xs);
+  font-weight: 500;
+}
+
+.order-detail .order-detail-progress {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 24px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--body-font-size-xs);
+  counter-reset: step;
+}
+
+.order-detail .order-detail-progress li {
+  position: relative;
+  padding-top: 20px;
+  color: var(--dark-color);
+}
+
+.order-detail .order-detail-progress li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--line-color);
+}
+
+.order-detail .order-detail-progress li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--line-color);
+}
+
+.order-detail .order-detail-progress li.done::before,
+.order-detail .order-detail-progress li.done::after,
+.order-detail .order-detail-progress li.current::after {
+  background-color: var(--leaf-color);
+}
+
+.order-detail .order-detail-progress li.current {
+  color: var(--text-color);
+  font-weight: 500;
+}
+
+.order-detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 24px;
+  margin: 24px 0 0;
+  font-size: var(--body-font-size-s);
+}
+
+.order-detail dt {
+  color: var(--dark-color);
+}
+
+.order-detail dd {
+  margin: 0;
+}
+
+.order-detail dd > :first-child {
+  margin-top: 0;
+}
+
+.order-detail dd ul {
+  padding-left: 1.1em;
+}
+
+.order-detail-wrapper {
+  margin-top: 24px;
+}

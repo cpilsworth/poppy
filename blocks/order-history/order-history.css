@@ -1,0 +1,66 @@
+.order-history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--body-font-size-s);
+}
+
+.order-history th,
+.order-history td {
+  border-bottom: 1px solid var(--line-color);
+  padding: 14px 12px 14px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.order-history thead th {
+  color: var(--dark-color);
+  font-size: var(--body-font-size-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.order-history tbody th {
+  font-weight: 500;
+}
+
+.order-history .order-history-total {
+  text-align: right;
+  padding-right: 0;
+}
+
+.order-history thead th:last-child {
+  text-align: right;
+  padding-right: 0;
+}
+
+.order-history .order-history-status::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background-color: var(--dark-color);
+}
+
+.order-history .order-history-status.packed::before,
+.order-history .order-history-status.dispatched::before,
+.order-history .order-history-status.processing::before {
+  background-color: #c98a00;
+}
+
+.order-history .order-history-status.delivered::before {
+  background-color: var(--leaf-color);
+}
+
+.order-history .order-history-status.cancelled::before {
+  background-color: var(--link-color);
+}
+
+@media (width < 600px) {
+  .order-history thead th:nth-child(2),
+  .order-history tbody td:nth-child(2) {
+    display: none;
+  }
+}

@@ -1,27 +1,69 @@
 .cards > ul {
-  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 32px 24px;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(257px, 1fr));
-  gap: 24px;
-}
-
-.cards > ul > li {
-  border: 1px solid #dadada;
-  background-color: var(--background-color);
-}
-
-.cards .cards-card-body {
-  margin: 16px;
+  list-style: none;
 }
 
 .cards .cards-card-image {
-  line-height: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 2px;
 }
 
-.cards > ul > li img {
+.cards .cards-card-image picture,
+.cards .cards-card-image img {
+  display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   object-fit: cover;
+}
+
+.cards .cards-card-body {
+  margin-top: 14px;
+}
+
+.cards .cards-card-body > * {
+  margin: 0;
+}
+
+.cards .cards-card-body h3,
+.cards .cards-card-body h4,
+.cards .cards-card-body p:first-child strong {
+  font-family: var(--heading-font-family);
+  font-size: var(--heading-font-size-s);
+  font-weight: 400;
+}
+
+.cards .cards-card-body > * + * {
+  margin-top: 4px;
+}
+
+.cards .cards-card-body p {
+  color: var(--dark-color);
+  font-size: var(--body-font-size-s);
+}
+
+/* the last line is the price or call to action */
+.cards .cards-card-body > p:last-child {
+  margin-top: 10px;
+  color: var(--text-color);
+  font-size: var(--body-font-size-s);
+  font-weight: 600;
+}
+
+.cards .cards-card-body > p:last-child a:any-link {
+  color: var(--link-color);
+}
+
+.cards .cards-card-body .button-wrapper,
+.cards .cards-card-body a.button:any-link {
+  all: unset;
+}
+
+.cards .cards-card-body a.button:any-link {
+  color: var(--link-color);
+  cursor: pointer;
 }

@@ -1,0 +1,73 @@
+.auth-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  font-size: var(--body-font-size-s);
+}
+
+.auth-status .auth-status-state {
+  color: var(--leaf-color);
+  font-size: var(--body-font-size-xs);
+}
+
+.auth-status .auth-status-state::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--leaf-color);
+  vertical-align: 0.1em;
+}
+
+.auth-status a.auth-status-account:any-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-color);
+}
+
+.auth-status a.auth-status-account::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  background-color: currentcolor;
+  mask: url('../../icons/account.svg') no-repeat center / contain;
+}
+
+.auth-status a.auth-status-account:hover {
+  color: var(--link-color);
+  text-decoration: none;
+}
+
+.auth-status form {
+  margin: 0;
+}
+
+.auth-status .auth-status-signout {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--dark-color);
+  font-size: var(--body-font-size-xs);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.auth-status .auth-status-signout:hover {
+  color: var(--link-color);
+}
+
+@media (width < 900px) {
+  .auth-status .auth-status-state,
+  .auth-status .auth-status-signout {
+    display: none;
+  }
+
+  header nav[aria-expanded='true'] .auth-status .auth-status-signout {
+    display: inline;
+  }
+}

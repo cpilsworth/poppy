@@ -1,0 +1,52 @@
+.order-cancellation {
+  border: 1px solid var(--line-color);
+  border-radius: 4px;
+  padding: 24px;
+  background-color: var(--surface-color);
+}
+
+.order-cancellation form {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+
+.order-cancellation .order-cancellation-field {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.order-cancellation label {
+  font-size: var(--body-font-size-s);
+}
+
+.order-cancellation select {
+  border: 1px solid var(--dark-color);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background-color: var(--surface-color);
+  font-size: var(--body-font-size-s);
+}
+
+.order-cancellation .order-cancellation-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.order-cancellation .order-cancellation-confirm input {
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--accent-color);
+}
+
+.order-cancellation .button:disabled {
+  opacity: 0.6;
+}
+
+.order-cancellation-wrapper {
+  margin: 24px 0;
+}
