@@ -1,4 +1,6 @@
-import { callGate, gateNote, readRows } from '../../scripts/gate.js';
+import {
+  callGate, gateNote, readRows, total,
+} from '../../scripts/gate.js';
 
 const STEPS = ['Ordered', 'Packed', 'Dispatched', 'Delivered'];
 
@@ -11,7 +13,15 @@ const STEPS = ['Ordered', 'Packed', 'Dispatched', 'Delivered'];
 export default async function decorate(block) {
   const rows = readRows(block);
   const order = rows.get('order')?.textContent.trim() || '';
-  const status = rows.get('status')?.textContent.trim() || '';
+  block.replaceChildren();
+  if (!order) return;
+  const result = await callGate('GET', `/api/orders/${encodeURIComponent(order)}`);
+  if (result.outcome !== 'allowed') {
+    block.append(gateNote(result));
+    return;
+  }
+  const currentOrder = result.data.order;
+  const status = currentOrder?.status || rows.get('status')?.textContent.trim() || '';
 
   const summary = document.createElement('div');
   summary.className = 'order-detail-summary';
@@ -46,19 +56,30 @@ export default async function decorate(block) {
   }
 
   const details = document.createElement('dl');
-  rows.forEach((value, key) => {
-    if (key === 'order' || key === 'status') return;
-    const dt = document.createElement('dt');
-    dt.textContent = value.previousElementSibling.textContent.trim();
-    const dd = document.createElement('dd');
-    dd.append(...value.childNodes);
-    details.append(dt, dd);
-  });
+  if (currentOrder) {
+    const values = {
+      Placed: currentOrder.placed, Items: currentOrder.item, Total: total(currentOrder),
+    };
+    Object.entries(values).forEach(([key, value]) => {
+      const dt = document.createElement('dt');
+      dt.textContent = key;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      details.append(dt, dd);
+    });
+  } else {
+    rows.forEach((value, key) => {
+      if (key === 'order' || key === 'status') return;
+      const dt = document.createElement('dt');
+      dt.textContent = value.previousElementSibling.textContent.trim();
+      const dd = document.createElement('dd');
+      dd.append(...value.childNodes);
+      details.append(dt, dd);
+    });
+  }
 
   block.replaceChildren(...[summary, progress, details].filter(Boolean));
 
-  if (!order) return;
-  const result = await callGate('GET', `/api/orders/${encodeURIComponent(order)}`);
   block.append(gateNote(result, {
     allowed: `You can view order ${order} because it belongs to your account.`,
     missing: `Order ${order} is not linked to your account.`,

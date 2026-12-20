@@ -96,6 +96,10 @@ function buildAutoBlocks(main) {
         });
       });
     }
+    if (window.location.pathname.replace(/\/$/, '') === '/account/security'
+      && !main.querySelector('.agent-access')) {
+      main.querySelector('div')?.append(buildBlock('agent-access', [['']]));
+    }
     buildWidgetAutoBlocks(main);
   } catch (error) {
     // eslint-disable-next-line no-console

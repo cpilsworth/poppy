@@ -73,6 +73,14 @@ export default function decorate(block) {
       missing: `Order ${order} is not linked to your account.`,
       login: 'Sign in again to cancel this order.',
     }));
+    if (decision.outcome === 'pending' && decision.data.approval) {
+      const review = document.createElement('a');
+      review.href = '/account/security';
+      review.className = 'button primary';
+      review.textContent = 'Review cancellation';
+      result.append(review);
+      review.focus();
+    }
     if (['pending', 'allowed'].includes(decision.outcome)) {
       const done = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
       submit.textContent = done;

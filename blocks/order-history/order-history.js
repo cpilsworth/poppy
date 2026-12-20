@@ -1,15 +1,40 @@
+import { callGate, gateNote, total } from '../../scripts/gate.js';
+
 /**
  * Customer order list, rendered as a table with its own header row.
  * One row per order: order link | date placed | status | total.
  * @param {Element} block The block element
  */
-export default function decorate(block) {
+export default async function decorate(block) {
+  const rows = [...block.children];
+  block.replaceChildren();
+  const result = await callGate('GET', '/api/orders/O42');
+  if (result.outcome !== 'allowed') {
+    block.append(gateNote(result));
+    return;
+  }
+  const { order } = result.data;
+  if (order) {
+    const row = document.createElement('div');
+    const ref = document.createElement('div');
+    const link = document.createElement('a');
+    link.href = '/orders/o42';
+    link.textContent = order.id;
+    ref.append(link);
+    row.append(ref);
+    [order.placed, order.status, total(order)].forEach((value) => {
+      const cell = document.createElement('div');
+      cell.textContent = value;
+      row.append(cell);
+    });
+    rows.splice(0, rows.length, row);
+  }
   const table = document.createElement('table');
   const head = document.createElement('thead');
   head.innerHTML = '<tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Status</th><th scope="col">Total</th></tr>';
   const body = document.createElement('tbody');
 
-  [...block.children].forEach((row) => {
+  rows.forEach((row) => {
     const cells = [...row.children];
     if (!cells.length) return;
     const tr = document.createElement('tr');

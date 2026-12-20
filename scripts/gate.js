@@ -1,12 +1,4 @@
-/*
- * Calls to the pa-oauth-gate Worker that sits in front of this site.
- *
- * The Worker answers /api/* itself with an authorisation decision such as
- * { rule: 'D04', decision: 'allow' } or { rule: 'D05', error: 'login_required' }.
- * It does not return business data yet, so blocks show authored sample content
- * and use these helpers to show what the gate decided.
- */
-
+// Same-origin gate decisions and optional synthetic retail data.
 const LOGOUT_PATH = '/.auth/logout';
 
 /**
@@ -21,6 +13,8 @@ export async function callGate(method, path, body) {
   const init = {
     method,
     credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
     headers: { accept: 'application/json' },
   };
   if (body) {
@@ -49,6 +43,7 @@ export async function callGate(method, path, body) {
   else if (status === 403 && data.error === 'mfa_required') outcome = 'mfa';
   else if (status === 403) outcome = 'denied';
   else if (status === 404) outcome = 'missing';
+  else if (status === 409) outcome = 'changed';
   else if (status === 503) outcome = 'unavailable';
   return {
     method, path, status, data, outcome,
@@ -80,8 +75,9 @@ const MESSAGES = {
   mfa: 'This needs a recent multi-factor sign-in (in the last 5 minutes).',
   denied: 'You are not allowed to do this.',
   missing: 'We could not find this on your account.',
+  changed: 'This request is no longer current. Refresh to see the latest order status.',
   unavailable: 'This service is not available at the moment. Try again later.',
-  offline: 'The access gate is not running on this host, so this page shows sample content only.',
+  offline: 'Order and account data are available only through the sign-in service.',
   error: 'Something went wrong. Try again later.',
 };
 
@@ -101,9 +97,9 @@ export function gateNote(result, overrides = {}) {
   note.append(message);
 
   if (result.outcome === 'mfa') {
-    const next = document.createElement('p');
-    next.append('Sign out, then sign in again with your second factor. ');
-    next.append(signOutForm('Sign out now'));
+    const next = signOutForm('Verify your identity');
+    const path = window.location.pathname.replace(/\/$/, '');
+    next.action = `/.auth/step-up?returnTo=${encodeURIComponent(path)}`;
     note.append(next);
   }
 
@@ -131,4 +127,10 @@ export function readRows(block) {
     rows.set(key.textContent.trim().toLowerCase(), value);
   });
   return rows;
+}
+
+export function total(order) {
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency', currency: order.currency,
+  }).format(order.totalMinor / 100);
 }
