@@ -26,7 +26,14 @@ export default async function decorate(block) {
 
   const table = document.createElement('table');
   const head = document.createElement('thead');
-  head.innerHTML = '<tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Status</th><th scope="col">Total</th></tr>';
+  const headRow = document.createElement('tr');
+  ['Order', 'Placed', 'Status', 'Total'].forEach((label) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    headRow.append(th);
+  });
+  head.append(headRow);
   const body = document.createElement('tbody');
   orders.forEach((order) => {
     if (!order?.id) return;

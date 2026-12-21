@@ -1,0 +1,111 @@
+.product-list-page .plp {
+  display: grid;
+  grid-template-areas:
+    "result-info"
+    "toggle"
+    "facets"
+    "sort"
+    "list"
+    "pagination";
+  gap: 16px;
+}
+
+.product-list-page .plp-result-info {
+  grid-area: result-info;
+  align-self: center;
+  color: var(--dark-color);
+  font-size: var(--body-font-size-s);
+}
+
+.product-list-page .plp-result-info strong {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+.product-list-page .plp-toggle {
+  grid-area: toggle;
+}
+
+.product-list-page .plp-toggle .button {
+  margin: 0;
+}
+
+.product-list-page .plp-facets {
+  grid-area: facets;
+  display: none;
+}
+
+.product-list-page .plp-facets.plp-facets-open {
+  display: block;
+}
+
+.product-list-page .plp-sort {
+  grid-area: sort;
+}
+
+.product-list-page .plp-list {
+  grid-area: list;
+}
+
+.product-list-page .plp-pagination {
+  grid-area: pagination;
+}
+
+/* product tiles */
+.product-list-page .plp-placeholder {
+  display: block;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  border-radius: 2px;
+}
+
+.product-list-page .plp-list a {
+  color: var(--text-color);
+}
+
+.product-list-page .plp-list h3,
+.product-list-page .plp-list [class*='product-name'] {
+  font-family: var(--heading-font-family);
+  font-size: var(--heading-font-size-s);
+  font-weight: 400;
+}
+
+.product-list-page.product-list-page-empty .plp {
+  grid-template-areas: "list";
+}
+
+.product-list-page.product-list-page-empty .plp-result-info,
+.product-list-page.product-list-page-empty .plp-toggle,
+.product-list-page.product-list-page-empty .plp-facets,
+.product-list-page.product-list-page-empty .plp-sort,
+.product-list-page.product-list-page-empty .plp-pagination {
+  display: none;
+}
+
+.product-list-page-wrapper {
+  margin-top: 24px;
+}
+
+@media (width >= 900px) {
+  .product-list-page .plp {
+    grid-template-areas:
+      "result-info sort"
+      "facets list"
+      ". pagination";
+    grid-template-columns: 240px 1fr;
+    gap: 16px 40px;
+  }
+
+  .product-list-page .plp-toggle {
+    display: none;
+  }
+
+  .product-list-page .plp-facets {
+    display: block;
+  }
+
+  .product-list-page .plp-sort {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
