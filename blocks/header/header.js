@@ -141,6 +141,39 @@ export default async function decorate(block) {
     });
   }
 
+  // product search: submits to the shop page, which reads ?q=
+  const navTools = nav.querySelector('.nav-tools');
+  if (navTools) {
+    const search = document.createElement('form');
+    search.className = 'nav-search';
+    search.action = '/products';
+    search.method = 'get';
+    search.setAttribute('role', 'search');
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.name = 'q';
+    input.id = 'nav-search-q';
+    input.placeholder = 'Search';
+    input.value = window.location.pathname === '/products'
+      ? new URLSearchParams(window.location.search).get('q') || '' : '';
+    const label = document.createElement('label');
+    label.htmlFor = input.id;
+    label.className = 'nav-search-label';
+    label.textContent = 'Search products';
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.setAttribute('aria-label', 'Search');
+    submit.append(document.createElement('span'));
+    search.append(label, input, submit);
+    search.addEventListener('submit', (e) => {
+      if (!input.value.trim() && !isDesktop.matches) {
+        e.preventDefault();
+        window.location.href = '/products';
+      }
+    });
+    navTools.prepend(search);
+  }
+
   // hamburger for mobile
   const hamburger = document.createElement('div');
   hamburger.classList.add('nav-hamburger');

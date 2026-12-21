@@ -389,3 +389,77 @@ header nav .nav-sections a:hover {
     justify-self: end;
   }
 }
+
+/* product search in the tools area */
+header nav .nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+header nav .nav-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+header nav .nav-search .nav-search-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+header nav .nav-search input {
+  display: none;
+  width: 150px;
+  border: 1px solid var(--line-color);
+  border-radius: 4px;
+  padding: 7px 32px 7px 10px;
+  background-color: var(--surface-color);
+  color: var(--text-color);
+  font: inherit;
+  font-size: var(--body-font-size-xs);
+}
+
+header nav .nav-search input:focus {
+  border-color: var(--dark-color);
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+header nav .nav-search button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+header nav .nav-search button span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentcolor;
+  mask: url('../../icons/search.svg') no-repeat center / contain;
+}
+
+@media (width >= 900px) {
+  header nav .nav-search input {
+    display: block;
+  }
+
+  header nav .nav-search button {
+    position: absolute;
+    right: 0;
+  }
+}
