@@ -9,7 +9,7 @@
 
 .product-rail .product-rail-image {
   display: block;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   border-radius: 2px;
 }
