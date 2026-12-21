@@ -463,3 +463,82 @@ header nav .nav-search button span {
     right: 0;
   }
 }
+
+/* basket button and mini-cart panel */
+header nav .nav-basket {
+  position: relative;
+  display: flex;
+}
+
+header nav .nav-basket[hidden] {
+  display: none;
+}
+
+header nav .nav-basket-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+header nav .nav-basket-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  background-color: currentcolor;
+  mask: url('../../icons/basket.svg') no-repeat center / contain;
+}
+
+header nav .nav-basket-count:not(:empty) {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  background-color: var(--accent-color);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+header nav .nav-basket-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  border: 1px solid var(--line-color);
+  border-radius: 4px;
+  padding: 16px;
+  box-sizing: border-box;
+  background-color: var(--background-color);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+header nav .nav-basket-panel[hidden] {
+  display: none;
+}
+
+header nav .nav-basket-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

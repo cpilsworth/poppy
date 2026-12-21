@@ -65,3 +65,26 @@
     top: calc(var(--nav-height) + 24px);
   }
 }
+
+.product-details .product-details-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.product-details .product-details-buy .button {
+  margin: 0;
+}
+
+.product-details .product-details-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--dark-color);
+  font-size: var(--body-font-size-xs);
+}
+
+.product-details .product-details-status:empty {
+  display: none;
+}

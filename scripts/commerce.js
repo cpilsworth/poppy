@@ -1,17 +1,24 @@
 /*
- * Catalog-only Adobe Commerce storefront support for Poppy, adapted from
- * hlxsites/aem-boilerplate-commerce (Commerce Optimizer mode).
+ * Adobe Commerce storefront support for Poppy, adapted from
+ * hlxsites/aem-boilerplate-commerce.
  *
- * Only the catalog drop-ins are used (product details and product discovery).
- * Cart, checkout, wishlist and account drop-ins are left out: Commerce Optimizer
- * has no cart, and sign-in belongs to the pa-oauth-gate Worker.
+ * Two back ends:
+ *  - Catalog: Adobe Commerce Optimizer (Merchandising GraphQL), used by the
+ *    product details, product list and product rail blocks.
+ *  - Basket and checkout: Adobe Commerce as a Cloud Service (core GraphQL),
+ *    used by the cart, mini-cart and checkout drop-ins. Guest checkout only:
+ *    sign-in belongs to the pa-oauth-gate Worker, so the auth and account
+ *    drop-ins are not initialised as a customer session.
  *
  * Everything switches on from the site's public config (/config.json):
  *   { "public": { "default": {
- *       "commerce-endpoint": "https://na1-sandbox.api.commerce.adobe.com/{tenant}/graphql",
+ *       "commerce-endpoint": "https://na1-sandbox.api.commerce.adobe.com/{aco-tenant}/graphql",
+ *       "commerce-core-endpoint": "https://na1-sandbox.api.commerce.adobe.com/{accs-tenant}/graphql",
  *       "adobe-commerce-optimizer": true,
- *       "headers": { "cs": { "ac-view-id": "...", "ac-price-book-id": "..." } } } } }
- * Without a commerce-endpoint the commerce blocks show a placeholder instead.
+ *       "headers": { "all": { "Store": "default" },
+ *                    "cs": { "ac-view-id": "...", "ac-price-book-id": "..." } } } } }
+ * Without a commerce-endpoint the catalog blocks show a placeholder; without a
+ * commerce-core-endpoint the basket blocks do.
  */
 import {
   getConfigValue,
@@ -23,6 +30,9 @@ import { loadCSS } from './aem.js';
 
 /** Catalog Service (Merchandising API) GraphQL client shared by the drop-ins. */
 export const CS_FETCH_GRAPHQL = new FetchGraphQL();
+
+/** Commerce core (ACCS) GraphQL client for basket, checkout and orders. */
+export const CORE_FETCH_GRAPHQL = new FetchGraphQL();
 
 const CONFIG_KEY = 'poppy-commerce-config';
 const CONFIG_TTL = 2 * 60 * 60; // seconds
@@ -48,6 +58,16 @@ async function fetchConfig() {
 
 let ready;
 
+function setupCoreClient() {
+  const coreEndpoint = getConfigValue('commerce-core-endpoint');
+  if (!coreEndpoint) return false;
+  CORE_FETCH_GRAPHQL.setEndpoint(coreEndpoint);
+  CORE_FETCH_GRAPHQL.setFetchGraphQlHeaders((prev) => ({ ...prev, ...getHeaders('all') }));
+  return true;
+}
+
+let coreReady = false;
+
 /**
  * Loads the public config and sets up the Catalog Service client once.
  * @returns {Promise<boolean>} true when a commerce endpoint is configured
@@ -59,6 +79,7 @@ export function initializeCommerce() {
       const config = await fetchConfig().catch(() => null);
       if (!config?.public?.default?.['commerce-endpoint']) return false;
       initializeConfig(config);
+      coreReady = setupCoreClient();
       const endpoint = getConfigValue('commerce-endpoint');
       const headers = getHeaders('cs');
       // cache-busting key per catalog view, as in the commerce boilerplate
@@ -118,3 +139,98 @@ export function commercePlaceholder(message) {
   p.textContent = message;
   return p;
 }
+
+/** Root-relative link (Poppy has no locale folders). */
+export function rootLink(link) {
+  return link;
+}
+
+let basketReady;
+
+/**
+ * Sets up the basket (cart drop-in) against the commerce core endpoint once.
+ * Safe to call from every block that needs the basket.
+ * @returns {Promise<boolean>} true when a commerce core endpoint is configured
+ */
+export function initializeBasket() {
+  if (!basketReady) {
+    basketReady = (async () => {
+      if (!await initializeCommerce() || !coreReady) return false;
+      const [{ initializers }, cartApi, { events }] = await Promise.all([
+        import('@dropins/tools/initializer.js'),
+        import('@dropins/storefront-cart/api.js'),
+        import('@dropins/tools/event-bus.js'),
+      ]);
+      // keep the basket id for this tab, as the commerce boilerplate does
+      events.on('cart/data', (data) => {
+        if (data?.id) sessionStorage.setItem('DROPINS_CART_ID', data.id);
+        else sessionStorage.removeItem('DROPINS_CART_ID');
+      }, { eager: true });
+      cartApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      await initializers.mountImmediately(cartApi.initialize, {
+        langDefinitions: { default: BASKET_LABELS },
+      });
+      return true;
+    })().catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Basket unavailable', error);
+      return false;
+    });
+  }
+  return basketReady;
+}
+
+/**
+ * Sets up the checkout and order drop-ins (guest checkout) once.
+ * @returns {Promise<boolean>} true when the basket is available
+ */
+let checkoutReady;
+export function initializeCheckout() {
+  if (!checkoutReady) {
+    checkoutReady = (async () => {
+      if (!await initializeBasket()) return false;
+      const [{ initializers }, checkoutApi, orderApi, accountApi] = await Promise.all([
+        import('@dropins/tools/initializer.js'),
+        import('@dropins/storefront-checkout/api.js'),
+        import('@dropins/storefront-order/api.js'),
+        import('@dropins/storefront-account/api.js'),
+      ]);
+      checkoutApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      orderApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      accountApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      const langDefinitions = { default: BASKET_LABELS };
+      await Promise.all([
+        initializers.mountImmediately(checkoutApi.initialize, { langDefinitions }),
+        initializers.mountImmediately(accountApi.initialize, { langDefinitions }),
+        initializers.mountImmediately(orderApi.initialize, { langDefinitions }),
+      ]);
+      return true;
+    })().catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Checkout unavailable', error);
+      return false;
+    });
+  }
+  return checkoutReady;
+}
+
+/**
+ * Poppy wording for the basket drop-ins (British English: basket, not cart).
+ * Keys follow the drop-ins' language definitions; anything not listed keeps
+ * the drop-in's own text.
+ */
+export const BASKET_LABELS = {
+  Cart: {
+    Cart: { heading: 'Your basket ({count})' },
+    MiniCart: {
+      heading: 'Your basket ({count})',
+      cartLink: 'View basket',
+      checkoutLink: 'Checkout',
+    },
+    EmptyCart: { heading: 'Your basket is empty', cta: 'Start shopping' },
+    PriceSummary: { checkout: 'Checkout' },
+  },
+  Checkout: {
+    Summary: { heading: 'Your basket ({count})', Edit: 'Edit' },
+  },
+};
