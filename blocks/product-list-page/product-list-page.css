@@ -109,3 +109,56 @@
     justify-content: flex-end;
   }
 }
+
+/* drop-in product cards, restyled like the Poppy cards block */
+.product-list-page .dropin-product-item-card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.product-list-page .dropin-product-item-card__content {
+  padding: 14px 0 0;
+}
+
+.product-list-page .dropin-product-item-card__title a {
+  color: var(--text-color);
+  font-family: var(--heading-font-family);
+  font-size: var(--heading-font-size-s);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.product-list-page .dropin-product-item-card__title a:hover {
+  color: var(--link-color);
+}
+
+.product-list-page .dropin-product-item-card__price a {
+  color: var(--text-color);
+  text-decoration: none;
+}
+
+.product-list-page .dropin-product-item-card__action:empty,
+.product-list-page .dropin-product-item-card__action span:empty {
+  display: none;
+}
+
+@media (width >= 900px) {
+  .product-list-page.product-list-page-no-facets .plp {
+    grid-template-areas:
+      "result-info sort"
+      "list list"
+      "pagination pagination";
+  }
+
+  .product-list-page.product-list-page-no-facets .plp-facets {
+    display: none;
+  }
+}
+
+@media (width < 900px) {
+  .product-list-page.product-list-page-no-facets .plp-toggle {
+    display: none;
+  }
+}

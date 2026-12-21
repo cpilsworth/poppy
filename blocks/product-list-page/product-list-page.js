@@ -69,6 +69,7 @@ export default async function decorate(block) {
   events.on('search/result', (payload) => {
     const total = payload.result?.totalCount || 0;
     block.classList.toggle('product-list-page-empty', total === 0);
+    block.classList.toggle('product-list-page-no-facets', !payload.result?.facets?.length);
     const phrase = payload.request?.phrase;
     $info.replaceChildren(`${total} ${total === 1 ? 'product' : 'products'}`);
     if (phrase) {
