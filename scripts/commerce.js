@@ -234,3 +234,29 @@ export const BASKET_LABELS = {
     Summary: { heading: 'Your basket ({count})', Edit: 'Edit' },
   },
 };
+
+/**
+ * Thumbnail slot for basket line items: ACCS holds no product images, so use
+ * the catalogue photo kept in the site content (/media/products/{sku}.jpg).
+ * @param {Object} ctx Drop-in Thumbnail slot context ({ item, defaultImageProps })
+ */
+export function basketThumbnail(ctx) {
+  const { item, defaultImageProps = {} } = ctx;
+  const sku = item?.topLevelSku || item?.sku;
+  if (!sku) return;
+  const link = document.createElement('a');
+  link.href = getProductLink(item.url?.urlKey, sku);
+  link.className = 'basket-thumbnail';
+  const img = document.createElement('img');
+  img.src = `/media/products/${slug(sku)}.jpg?width=300&format=webply&optimize=medium`;
+  img.alt = defaultImageProps.alt || item.name || '';
+  img.loading = 'lazy';
+  img.width = 240;
+  img.height = 298;
+  img.addEventListener('error', () => {
+    link.replaceChildren();
+    link.classList.add('poppy-placeholder');
+  }, { once: true });
+  link.append(img);
+  ctx.replaceWith(link);
+}

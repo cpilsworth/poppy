@@ -25,7 +25,7 @@ import CustomerDetails from '@dropins/storefront-order/containers/CustomerDetail
 import OrderCostSummary from '@dropins/storefront-order/containers/OrderCostSummary.js';
 import OrderProductList from '@dropins/storefront-order/containers/OrderProductList.js';
 import { readRows } from '../../scripts/gate.js';
-import { initializeCheckout, commercePlaceholder } from '../../scripts/commerce.js';
+import { initializeCheckout, commercePlaceholder, basketThumbnail } from '../../scripts/commerce.js';
 
 const LOGIN_FORM_NAME = 'login-form';
 const SHIPPING_FORM_NAME = 'selectedShippingAddress';
@@ -204,6 +204,7 @@ export default async function decorate(block) {
     CartProvider.render(CartSummaryList, {
       variant: 'secondary',
       routeCart: () => basketUrl,
+      slots: { Thumbnail: basketThumbnail },
     })(block.querySelector('.checkout-cart-summary')),
   ]);
 

@@ -127,3 +127,19 @@
   background-color: var(--surface-color);
   color: var(--dark-color);
 }
+
+/* basket line item photos (see basketThumbnail in scripts/commerce.js) */
+.basket-thumbnail {
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 4px;
+  background-color: var(--light-color);
+}
+
+.basket-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

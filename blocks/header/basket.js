@@ -60,7 +60,9 @@ export default async function decorateBasket(navTools) {
     button.setAttribute('aria-expanded', 'true');
     if (rendered) return;
     rendered = true;
-    const { initializeBasket, getProductLink, commercePlaceholder } = await commerce();
+    const {
+      initializeBasket, getProductLink, commercePlaceholder, basketThumbnail,
+    } = await commerce();
     if (!await initializeBasket()) {
       panel.append(commercePlaceholder('The basket is not available at the moment.'));
       return;
@@ -74,6 +76,7 @@ export default async function decorateBasket(navTools) {
       routeCart: () => '/cart',
       routeCheckout: () => '/checkout',
       routeProduct: (item) => getProductLink(item.url?.urlKey, item.topLevelSku || item.sku),
+      slots: { Thumbnail: basketThumbnail },
     })(panel);
   };
 

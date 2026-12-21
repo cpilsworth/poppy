@@ -5,7 +5,7 @@ import EstimateShipping from '@dropins/storefront-cart/containers/EstimateShippi
 import Coupons from '@dropins/storefront-cart/containers/Coupons.js';
 import { readRows } from '../../scripts/gate.js';
 import {
-  initializeBasket, getProductLink, commercePlaceholder,
+  initializeBasket, getProductLink, commercePlaceholder, basketThumbnail,
 } from '../../scripts/commerce.js';
 
 /**
@@ -44,7 +44,9 @@ export default async function decorate(block) {
   await Promise.all([
     provider.render(CartSummaryList, {
       routeProduct,
+      hideHeading: true,
       routeEmptyCartCTA: () => shopUrl,
+      slots: { Thumbnail: basketThumbnail },
       enableUpdateItemQuantity: true,
       enableRemoveItem: true,
     })($list),
