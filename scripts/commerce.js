@@ -229,9 +229,34 @@ export const BASKET_LABELS = {
     },
     EmptyCart: { heading: 'Your basket is empty', cta: 'Start shopping' },
     PriceSummary: { checkout: 'Checkout' },
+    CartItem: {
+      confirmDeleteHeading: 'Remove "{product}" from your basket?',
+    },
+    OutOfStockMessage: {
+      heading: 'Your basket contains items with limited stock',
+      action: 'Remove all out of stock items from basket',
+    },
   },
   Checkout: {
     Summary: { heading: 'Your basket ({count})', Edit: 'Edit' },
+    EmptyCart: { title: 'Your basket is empty' },
+    MergedCartBanner: {
+      items: {
+        many: '{{count}} items from a previous session were added to your basket. Please review your new subtotal.',
+        one: '1 item from a previous session was added to your basket. Please review your new subtotal.',
+      },
+    },
+    OutOfStock: {
+      actions: { reviewCart: 'Review basket' },
+      title: 'Your basket contains items that are out of stock',
+    },
+  },
+  // shared component wording (line items in the basket, mini-cart and checkout)
+  Dropin: {
+    CartItem: {
+      remove: { label: 'Remove {product} from the basket' },
+      removeDefault: { label: 'Remove item from the basket' },
+    },
   },
 };
 
