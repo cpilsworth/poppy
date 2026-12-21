@@ -397,3 +397,24 @@ main .section.poppy p {
 main > .section:last-of-type {
   margin-bottom: 0;
 }
+
+/* placeholder text where API data would be when none is returned */
+.order-empty {
+  margin: 0;
+  padding: 20px 24px;
+  border: 1px dashed var(--line-color);
+  border-radius: 4px;
+  background-color: var(--surface-color);
+  color: var(--dark-color);
+}
+
+.order-empty + .gate-note {
+  margin-top: 16px;
+}
+
+.order-detail .order-empty,
+.order-cancellation .order-empty {
+  border: 0;
+  padding: 0;
+  background: none;
+}

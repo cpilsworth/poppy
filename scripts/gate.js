@@ -1,10 +1,12 @@
 /*
  * Calls to the pa-oauth-gate Worker that sits in front of this site.
  *
- * The Worker answers /api/* itself with an authorisation decision such as
- * { rule: 'D04', decision: 'allow' } or { rule: 'D05', error: 'login_required' }.
- * It does not return business data yet, so blocks show authored sample content
- * and use these helpers to show what the gate decided.
+ * The Worker answers /api/* itself. A decision always has a rule, and an
+ * allowed read also carries the data, for example
+ *   GET /api/orders/O42 → { rule: 'D11', decision: 'allow',
+ *     order: { id, status, item, currency, totalMinor, placed } }
+ * Blocks render only what the API returns. Authored content supplies wording,
+ * never order data, so nothing about an order is hard-coded in the pages.
  */
 
 const LOGOUT_PATH = '/.auth/logout';
@@ -81,7 +83,7 @@ const MESSAGES = {
   denied: 'You are not allowed to do this.',
   missing: 'We could not find this on your account.',
   unavailable: 'This service is not available at the moment. Try again later.',
-  offline: 'The access gate is not running on this host, so this page shows sample content only.',
+  offline: 'The access gate is not running on this host, so account details cannot be loaded here.',
   error: 'Something went wrong. Try again later.',
 };
 
@@ -131,4 +133,80 @@ export function readRows(block) {
     rows.set(key.textContent.trim().toLowerCase(), value);
   });
   return rows;
+}
+
+/**
+ * Order reference from the page URL: /orders/{ref} or /orders/{ref}/cancel.
+ * Page names are lower case in the content store; references are upper case.
+ * @param {string} [pathname] Defaults to the current page
+ * @returns {string} The reference, or '' when the URL has none
+ */
+export function orderRefFromPath(pathname = window.location.pathname) {
+  const match = pathname.match(/\/orders\/([a-z0-9_-]{1,128})(?:\/cancel)?\/?$/i);
+  return match ? match[1].toUpperCase() : '';
+}
+
+/**
+ * Page for one order. Uses the link the API gives, else the site's order URL.
+ * @param {object} order Order from the API
+ * @param {string} [suffix] e.g. '/cancel'
+ * @returns {string}
+ */
+export function orderHref(order, suffix = '') {
+  if (!suffix && order.href) return order.href;
+  return `/orders/${encodeURIComponent(String(order.id).toLowerCase())}${suffix}`;
+}
+
+/**
+ * Formats an amount in minor units (pence) for the order currency.
+ * @param {number} minor Amount in minor units
+ * @param {string} [currency] ISO 4217 code
+ * @returns {string}
+ */
+export function formatMoney(minor, currency = 'GBP') {
+  if (!Number.isFinite(minor)) return '';
+  try {
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100);
+  } catch {
+    return `${(minor / 100).toFixed(2)} ${currency}`;
+  }
+}
+
+/**
+ * Formats an ISO date (2026-12-18) as 18 December 2026.
+ * @param {string} iso Date string
+ * @returns {string}
+ */
+export function formatDate(iso) {
+  const date = new Date(`${iso}`.length === 10 ? `${iso}T00:00:00Z` : iso);
+  if (!iso || Number.isNaN(date.getTime())) return iso || '';
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+/**
+ * Item lines of an order: `items` (strings or { name, quantity, totalMinor })
+ * or the single `item` the demo API returns.
+ * @param {object} order Order from the API
+ * @returns {string[]}
+ */
+export function orderItems(order) {
+  const list = Array.isArray(order.items) ? order.items : [order.item].filter(Boolean);
+  return list.map((it) => {
+    if (typeof it === 'string') return it;
+    const qty = it.quantity > 1 ? `${it.quantity} × ` : '';
+    const price = Number.isFinite(it.totalMinor) ? ` — ${formatMoney(it.totalMinor, order.currency)}` : '';
+    return `${qty}${it.name || it.title || ''}${price}`;
+  }).filter(Boolean);
+}
+
+/**
+ * Placeholder shown where order data would be when the API returns none.
+ * @param {string} message Customer-facing text
+ * @returns {HTMLElement}
+ */
+export function emptyState(message) {
+  const p = document.createElement('p');
+  p.className = 'order-empty';
+  p.textContent = message;
+  return p;
 }

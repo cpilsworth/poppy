@@ -1,23 +1,51 @@
-import { callGate, gateNote, readRows } from '../../scripts/gate.js';
+import {
+  callGate, gateNote, readRows, emptyState, orderRefFromPath, orderHref,
+  formatMoney, formatDate, orderItems,
+} from '../../scripts/gate.js';
 
 const STEPS = ['Ordered', 'Packed', 'Dispatched', 'Delivered'];
+const CANCELLABLE = ['ordered', 'packed'];
 
 /**
- * Order summary. Two-column rows: Order | O42, Status | Dispatched, then any
- * other details (Placed, Delivery, Items, Total...) shown in authored order.
- * Calls GET /api/orders/{order} and shows the gate's decision.
+ * One order, loaded from GET /api/orders/{ref}; the reference comes from the
+ * page URL (/orders/{ref}). Everything shown about the order is API data.
+ * Optional authored rows (wording only):
+ *   Empty  | text shown when the API returns no order
+ *   Cancel | label of the cancel link, shown only while the order can be cancelled
  * @param {Element} block The block element
  */
 export default async function decorate(block) {
   const rows = readRows(block);
-  const order = rows.get('order')?.textContent.trim() || '';
-  const status = rows.get('status')?.textContent.trim() || '';
+  const text = (key, fallback) => rows.get(key)?.textContent.trim() || fallback;
+  const empty = text('empty', 'We could not load this order. Check the link, or find the order in your orders.');
+  const cancelLabel = text('cancel', 'Cancel this order');
+  block.replaceChildren();
 
+  const ref = orderRefFromPath();
+  if (!ref) {
+    block.append(emptyState(empty));
+    return;
+  }
+
+  const result = await callGate('GET', `/api/orders/${encodeURIComponent(ref)}`);
+  const order = result.data?.order;
+  if (!order?.id) {
+    block.append(emptyState(empty));
+    if (result.outcome !== 'allowed') {
+      block.append(gateNote(result, {
+        missing: 'This order is not linked to your account.',
+        login: 'Sign in to see this order.',
+      }));
+    }
+    return;
+  }
+
+  const status = order.status || '';
   const summary = document.createElement('div');
   summary.className = 'order-detail-summary';
-  const heading = document.createElement('p');
+  const heading = document.createElement('h2');
   heading.className = 'order-detail-ref';
-  heading.textContent = 'Order status';
+  heading.textContent = `Order ${order.id}`;
   summary.append(heading);
   if (status) {
     const badge = document.createElement('p');
@@ -25,12 +53,11 @@ export default async function decorate(block) {
     badge.textContent = status;
     summary.append(badge);
   }
+  block.append(summary);
 
-  // progress tracker, when the status is one of the known steps
   const current = STEPS.findIndex((s) => s.toLowerCase() === status.toLowerCase());
-  let progress;
   if (current >= 0) {
-    progress = document.createElement('ol');
+    const progress = document.createElement('ol');
     progress.className = 'order-detail-progress';
     progress.setAttribute('aria-label', 'Order progress');
     STEPS.forEach((step, i) => {
@@ -43,25 +70,36 @@ export default async function decorate(block) {
       }
       progress.append(li);
     });
+    block.append(progress);
   }
 
   const details = document.createElement('dl');
-  rows.forEach((value, key) => {
-    if (key === 'order' || key === 'status') return;
+  const add = (label, value) => {
+    if (!value || (Array.isArray(value) && !value.length)) return;
     const dt = document.createElement('dt');
-    dt.textContent = value.previousElementSibling.textContent.trim();
+    dt.textContent = label;
     const dd = document.createElement('dd');
-    dd.append(...value.childNodes);
+    if (Array.isArray(value) && value.length > 1) {
+      const ul = document.createElement('ul');
+      value.forEach((v) => { const li = document.createElement('li'); li.textContent = v; ul.append(li); });
+      dd.append(ul);
+    } else dd.textContent = Array.isArray(value) ? value[0] : value;
     details.append(dt, dd);
-  });
+  };
+  add('Placed', formatDate(order.placed));
+  add(orderItems(order).length > 1 ? 'Items' : 'Item', orderItems(order));
+  add('Delivery', order.delivery);
+  add('Total', formatMoney(order.totalMinor, order.currency));
+  if (details.children.length) block.append(details);
 
-  block.replaceChildren(...[summary, progress, details].filter(Boolean));
-
-  if (!order) return;
-  const result = await callGate('GET', `/api/orders/${encodeURIComponent(order)}`);
-  block.append(gateNote(result, {
-    allowed: `You can view order ${order} because it belongs to your account.`,
-    missing: `Order ${order} is not linked to your account.`,
-    login: 'Sign in to see this order.',
-  }));
+  if (CANCELLABLE.includes(status.toLowerCase())) {
+    const p = document.createElement('p');
+    p.className = 'order-detail-actions';
+    const a = document.createElement('a');
+    a.className = 'button secondary';
+    a.href = orderHref(order, '/cancel');
+    a.textContent = cancelLabel;
+    p.append(a);
+    block.append(p);
+  }
 }

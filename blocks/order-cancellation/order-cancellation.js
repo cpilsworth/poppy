@@ -1,25 +1,67 @@
-import { callGate, gateNote, readRows } from '../../scripts/gate.js';
+import {
+  callGate, gateNote, readRows, emptyState, orderRefFromPath, orderHref,
+  formatMoney, orderItems,
+} from '../../scripts/gate.js';
+
+const CANCELLABLE = ['ordered', 'packed'];
 
 /**
- * Cancellation request form. Two-column rows:
- *   Order | O42
+ * Cancellation request for the order in the page URL (/orders/{ref}/cancel).
+ * Loads the order with GET /api/orders/{ref}, then sends
+ * POST /api/orders/{ref}/cancel and shows the gate's decision.
+ * Authored rows hold wording only, never order data:
  *   Reasons | bulleted list of reasons
- *   Confirm | text of the confirmation checkbox
- *   Button | button label
+ *   Button  | button label
  *   Pending | message shown when the gate answers 202 (waiting for confirmation)
- * Sends POST /api/orders/{order}/cancel and shows the gate's decision.
+ *   Empty   | text shown when the API returns no order
  * @param {Element} block The block element
  */
-export default function decorate(block) {
+export default async function decorate(block) {
   const rows = readRows(block);
   const text = (key, fallback) => rows.get(key)?.textContent.trim() || fallback;
-  const order = text('order', '');
   const reasons = [...(rows.get('reasons')?.querySelectorAll('li') || [])]
     .map((li) => li.textContent.trim()).filter(Boolean);
   const pending = text('pending', '');
+  const buttonLabel = text('button', 'Request cancellation');
+  const empty = text('empty', 'We could not load this order, so it cannot be cancelled here. Find it in your orders, or contact us.');
+  block.replaceChildren();
+
+  const ref = orderRefFromPath();
+  const loaded = ref
+    ? await callGate('GET', `/api/orders/${encodeURIComponent(ref)}`)
+    : null;
+  const order = loaded?.data?.order;
+  if (!order?.id) {
+    block.append(emptyState(empty));
+    if (loaded && loaded.outcome !== 'allowed') {
+      block.append(gateNote(loaded, {
+        missing: 'This order is not linked to your account.',
+        login: 'Sign in to cancel this order.',
+      }));
+    }
+    return;
+  }
+
+  const total = formatMoney(order.totalMinor, order.currency);
+  const back = document.createElement('p');
+  back.className = 'order-cancellation-back';
+  const backLink = document.createElement('a');
+  backLink.href = orderHref(order);
+  backLink.textContent = `← Order ${order.id}`;
+  back.append(backLink);
+
+  const summary = document.createElement('p');
+  summary.className = 'order-cancellation-summary';
+  summary.textContent = [`Order ${order.id}`, orderItems(order).join(', '), total, order.status]
+    .filter(Boolean).join(' · ');
+  block.append(back, summary);
+
+  if (!CANCELLABLE.includes(String(order.status || '').toLowerCase())) {
+    block.append(emptyState(`Order ${order.id} is ${String(order.status || 'closed').toLowerCase()}, so it can no longer be cancelled.`));
+    return;
+  }
 
   const form = document.createElement('form');
-
   if (reasons.length) {
     const label = document.createElement('label');
     label.htmlFor = 'cancel-reason';
@@ -45,14 +87,16 @@ export default function decorate(block) {
   box.required = true;
   const boxLabel = document.createElement('label');
   boxLabel.htmlFor = 'cancel-confirm';
-  boxLabel.textContent = text('confirm', `I want to cancel order ${order}.`);
+  boxLabel.textContent = total
+    ? `I want to cancel order ${order.id} and get a refund of ${total}.`
+    : `I want to cancel order ${order.id}.`;
   confirm.append(box, boxLabel);
   form.append(confirm);
 
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.className = 'button primary';
-  submit.textContent = text('button', 'Request cancellation');
+  submit.textContent = buttonLabel;
   form.append(submit);
 
   const result = document.createElement('div');
@@ -65,23 +109,22 @@ export default function decorate(block) {
     submit.disabled = true;
     submit.textContent = 'Sending…';
     const reason = form.elements.reason?.value;
-    const path = `/api/orders/${encodeURIComponent(order)}/cancel`;
-    const decision = await callGate('POST', path, reason ? { reason } : {});
+    const decision = await callGate('POST', `/api/orders/${encodeURIComponent(order.id)}/cancel`, reason ? { reason } : {});
+    const now = decision.data?.order;
     result.replaceChildren(gateNote(decision, {
       pending: pending || undefined,
-      allowed: `Cancellation of order ${order} is confirmed.`,
-      missing: `Order ${order} is not linked to your account.`,
+      allowed: now?.status ? `Order ${now.id || order.id} is now ${now.status.toLowerCase()}.` : `Cancellation of order ${order.id} is confirmed.`,
+      missing: `Order ${order.id} is not linked to your account.`,
       login: 'Sign in again to cancel this order.',
     }));
     if (['pending', 'allowed'].includes(decision.outcome)) {
-      const done = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
-      submit.textContent = done;
+      submit.textContent = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
       form.querySelectorAll('select, input').forEach((el) => { el.disabled = true; });
     } else {
       submit.disabled = false;
-      submit.textContent = text('button', 'Request cancellation');
+      submit.textContent = buttonLabel;
     }
   });
 
-  block.replaceChildren(form, result);
+  block.append(form, result);
 }

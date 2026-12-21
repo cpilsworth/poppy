@@ -50,3 +50,13 @@
 .order-cancellation-wrapper {
   margin: 24px 0;
 }
+
+.order-cancellation .order-cancellation-back {
+  margin: 0 0 8px;
+  font-size: var(--body-font-size-s);
+}
+
+.order-cancellation .order-cancellation-summary {
+  margin: 0 0 20px;
+  font-weight: 500;
+}

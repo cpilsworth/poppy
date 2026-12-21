@@ -103,3 +103,7 @@
 .order-detail-wrapper {
   margin-top: 24px;
 }
+
+.order-detail .order-detail-actions {
+  margin: 24px 0 0;
+}
