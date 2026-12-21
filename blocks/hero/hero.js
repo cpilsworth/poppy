@@ -15,6 +15,7 @@ export default function decorate(block) {
   const img = pictureCell?.querySelector('img');
   if (img) {
     media.append(createOptimizedPicture(img.src, img.alt, true, [
+      { media: '(min-width: 1400px)', width: '2400' },
       { media: '(min-width: 900px)', width: '1400' }, { width: '800' },
     ]));
     media.querySelector('img').setAttribute('fetchpriority', 'high');

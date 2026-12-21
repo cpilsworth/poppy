@@ -90,14 +90,14 @@
   }
 
   .hero.wide .hero-media {
-    aspect-ratio: 16 / 9;
-    min-height: 0;
-    max-height: 640px;
+    aspect-ratio: 2400 / 1340;
+    min-height: 520px;
+    max-height: min(82vh, 820px);
     width: 100%;
   }
 
   .hero.wide .hero-media img {
-    object-position: right center;
+    object-position: right bottom;
   }
 
   .hero.wide .hero-text {
