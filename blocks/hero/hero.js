@@ -7,7 +7,7 @@ import { createOptimizedPicture } from '../../scripts/aem.js';
  */
 export default function decorate(block) {
   const cells = [...block.querySelectorAll(':scope > div > div')];
-  const pictureCell = cells.find((c) => c.querySelector('picture'));
+  const pictureCell = cells.find((c) => c.querySelector('picture, img'));
   const textCell = cells.find((c) => c !== pictureCell && c.textContent.trim()) || cells[0];
 
   const media = document.createElement('div');
