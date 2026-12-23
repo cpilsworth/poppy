@@ -1,3 +1,5 @@
+// Clear the previous login's cart before the drop-ins read browser storage.
+import '../../scripts/cart-session.js';
 import { render as provider } from '@dropins/storefront-cart/render.js';
 import CartSummaryList from '@dropins/storefront-cart/containers/CartSummaryList.js';
 import OrderSummary from '@dropins/storefront-cart/containers/OrderSummary.js';

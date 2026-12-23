@@ -104,8 +104,10 @@ export function gateNote(result, overrides = {}) {
 
   if (result.outcome === 'mfa') {
     const next = document.createElement('p');
-    next.append('Sign out, then sign in again with your second factor. ');
-    next.append(signOutForm('Sign out now'));
+    const step = signOutForm('Verify your identity');
+    const path = window.location.pathname.replace(/\/$/, '');
+    step.action = `/.auth/step-up?returnTo=${encodeURIComponent(path)}`;
+    next.append(step);
     note.append(next);
   }
 
@@ -142,7 +144,7 @@ export function readRows(block) {
  * @returns {string} The reference, or '' when the URL has none
  */
 export function orderRefFromPath(pathname = window.location.pathname) {
-  const match = pathname.match(/\/orders\/([a-z0-9_-]{1,128})(?:\/cancel)?\/?$/i);
+  const match = pathname.match(/\/orders\/([a-z0-9_-]{1,32})(?:\/cancel)?\/?$/i);
   return match ? match[1].toUpperCase() : '';
 }
 
@@ -180,7 +182,9 @@ export function formatMoney(minor, currency = 'GBP') {
 export function formatDate(iso) {
   const date = new Date(`${iso}`.length === 10 ? `${iso}T00:00:00Z` : iso);
   if (!iso || Number.isNaN(date.getTime())) return iso || '';
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(date);
 }
 
 /**

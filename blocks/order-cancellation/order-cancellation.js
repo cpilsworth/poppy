@@ -3,7 +3,7 @@ import {
   formatMoney, orderItems,
 } from '../../scripts/gate.js';
 
-const CANCELLABLE = ['ordered', 'packed'];
+const CANCELLABLE = ['ordered', 'packed', 'pending', 'processing'];
 
 /**
  * Cancellation request for the order in the page URL (/orders/{ref}/cancel).
@@ -117,6 +117,12 @@ export default async function decorate(block) {
       missing: `Order ${order.id} is not linked to your account.`,
       login: 'Sign in again to cancel this order.',
     }));
+    if (decision.outcome === 'pending') {
+      const review = document.createElement('a');
+      review.href = '/account/security';
+      review.textContent = 'Review cancellation';
+      result.append(review);
+    }
     if (['pending', 'allowed'].includes(decision.outcome)) {
       submit.textContent = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
       form.querySelectorAll('select, input').forEach((el) => { el.disabled = true; });

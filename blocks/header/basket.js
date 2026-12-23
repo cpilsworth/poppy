@@ -10,7 +10,7 @@ function hasBasket() {
     || Boolean(sessionStorage.getItem('DROPINS_CART_ID'));
 }
 
-export default async function decorateBasket(navTools) {
+export default async function decorateBasket(navTools, signedIn = false) {
   const wrapper = document.createElement('div');
   wrapper.className = 'nav-basket';
   const button = document.createElement('button');
@@ -48,7 +48,7 @@ export default async function decorateBasket(navTools) {
   }, { eager: true });
 
   const commerce = () => import('../../scripts/commerce.js');
-  if (hasBasket() && !onCheckout) (await commerce()).initializeBasket();
+  if ((signedIn || hasBasket()) && !onCheckout) (await commerce()).initializeBasket();
 
   let rendered = false;
   const close = () => {

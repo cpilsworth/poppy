@@ -173,7 +173,23 @@ export default async function decorate(block) {
       }
     });
     navTools.prepend(search);
-    decorateBasket(navTools);
+    const commerce = await import('../../scripts/commerce.js');
+    const customer = await commerce.customerSession().catch(() => null);
+    if (customer?.signedIn) {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/.auth/logout';
+      form.className = 'customer-session';
+      const customerLabel = document.createElement('span');
+      customerLabel.textContent = `Signed in as ${customer.firstname}`;
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.textContent = 'Sign out';
+      form.addEventListener('submit', commerce.clearCustomerBasket);
+      form.append(customerLabel, button);
+      navTools.append(form);
+    }
+    decorateBasket(navTools, customer?.signedIn);
   }
 
   // hamburger for mobile

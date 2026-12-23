@@ -1,0 +1,26 @@
+.agent-access article {
+  margin-block: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--line-color);
+  border-radius: 4px;
+  background: var(--surface-color);
+  overflow-wrap: anywhere;
+}
+
+.agent-access button {
+  margin-inline-end: 0.75rem;
+  white-space: normal;
+}
+
+.agent-access button[hidden] {
+  display: none;
+}
+
+.agent-access button:disabled {
+  opacity: 0.6;
+}
+
+.agent-access [role="status"]:not(:empty) {
+  padding: 1rem;
+  border-inline-start: 4px solid var(--accent-color);
+}

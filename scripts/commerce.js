@@ -6,19 +6,16 @@
  *  - Catalog: Adobe Commerce Optimizer (Merchandising GraphQL), used by the
  *    product details, product list and product rail blocks.
  *  - Basket and checkout: Adobe Commerce as a Cloud Service (core GraphQL),
- *    used by the cart, mini-cart and checkout drop-ins. Guest checkout only:
- *    sign-in belongs to the pa-oauth-gate Worker, so the auth and account
- *    drop-ins are not initialised as a customer session.
+ *    used by the cart, mini-cart and checkout through the same-origin gate.
  *
  * Everything switches on from the site's public config (/config.json):
  *   { "public": { "default": {
  *       "commerce-endpoint": "https://na1-sandbox.api.commerce.adobe.com/{aco-tenant}/graphql",
- *       "commerce-core-endpoint": "https://na1-sandbox.api.commerce.adobe.com/{accs-tenant}/graphql",
+ *       "commerce-core-endpoint": "/api/commerce/graphql",
  *       "adobe-commerce-optimizer": true,
  *       "headers": { "all": { "Store": "default" },
  *                    "cs": { "ac-view-id": "...", "ac-price-book-id": "..." } } } } }
- * Without a commerce-endpoint the catalog blocks show a placeholder; without a
- * commerce-core-endpoint the basket blocks do.
+ * The basket and checkout require the same-origin Commerce gate.
  */
 import {
   getConfigValue,
@@ -26,6 +23,7 @@ import {
   initializeConfig,
 } from '@dropins/tools/lib/aem/configs.js';
 import { FetchGraphQL } from '@dropins/tools/fetch-graphql.js';
+import { authenticatedKey } from './cart-session.js';
 import { loadCSS } from './aem.js';
 
 /** Catalog Service (Merchandising API) GraphQL client shared by the drop-ins. */
@@ -34,7 +32,7 @@ export const CS_FETCH_GRAPHQL = new FetchGraphQL();
 /** Commerce core (ACCS) GraphQL client for basket, checkout and orders. */
 export const CORE_FETCH_GRAPHQL = new FetchGraphQL();
 
-const CONFIG_KEY = 'poppy-commerce-config';
+const CONFIG_KEY = 'poppy-commerce-config-v2';
 const CONFIG_TTL = 2 * 60 * 60; // seconds
 
 async function fetchConfig() {
@@ -57,12 +55,43 @@ async function fetchConfig() {
 }
 
 let ready;
+let session;
+export function customerSession() {
+  if (!session) {
+    session = fetch('/api/commerce/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then(async (r) => {
+        if (!r.ok) throw new Error('Customer session unavailable');
+        const result = await r.json();
+        if (typeof result.signedIn !== 'boolean') throw new Error('Invalid session');
+        return result;
+      });
+  }
+  return session;
+}
+
+function eventsForCheckout() {
+  window.dispatchEvent(new Event('poppy-step-up'));
+}
+
+export { clearCustomerBasket } from './cart-session.js';
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) window.location.reload();
+});
 
 function setupCoreClient() {
-  const coreEndpoint = getConfigValue('commerce-core-endpoint');
-  if (!coreEndpoint) return false;
-  CORE_FETCH_GRAPHQL.setEndpoint(coreEndpoint);
-  CORE_FETCH_GRAPHQL.setFetchGraphQlHeaders((prev) => ({ ...prev, ...getHeaders('all') }));
+  CORE_FETCH_GRAPHQL.setEndpoint(new URL('/api/commerce/graphql', window.location.origin).href);
+  CORE_FETCH_GRAPHQL.setFetchGraphQlHeaders(getHeaders('all'));
+  CORE_FETCH_GRAPHQL.addBeforeHook((request) => {
+    const headers = new Headers(request.headers);
+    headers.delete('authorization');
+    return { ...request, headers, credentials: 'same-origin' };
+  });
+  CORE_FETCH_GRAPHQL.addAfterHook((request, response) => {
+    if (response?.error === 'mfa_required') eventsForCheckout();
+    if (response?.error) throw new Error('Commerce request refused');
+    return response;
+  });
   return true;
 }
 
@@ -78,6 +107,9 @@ export function initializeCommerce() {
       await loadCSS(`${window.hlx?.codeBasePath || ''}/styles/commerce.css`);
       const config = await fetchConfig().catch(() => null);
       if (!config?.public?.default?.['commerce-endpoint']) return false;
+      // EDS /config.json is authored separately. Pin the effective endpoint
+      // here too, including during a cached config rollout.
+      config.public.default['commerce-core-endpoint'] = new URL('/api/commerce/graphql', window.location.origin).href;
       initializeConfig(config);
       coreReady = setupCoreClient();
       const endpoint = getConfigValue('commerce-endpoint');
@@ -145,75 +177,6 @@ export function rootLink(link) {
   return link;
 }
 
-let basketReady;
-
-/**
- * Sets up the basket (cart drop-in) against the commerce core endpoint once.
- * Safe to call from every block that needs the basket.
- * @returns {Promise<boolean>} true when a commerce core endpoint is configured
- */
-export function initializeBasket() {
-  if (!basketReady) {
-    basketReady = (async () => {
-      if (!await initializeCommerce() || !coreReady) return false;
-      const [{ initializers }, cartApi, { events }] = await Promise.all([
-        import('@dropins/tools/initializer.js'),
-        import('@dropins/storefront-cart/api.js'),
-        import('@dropins/tools/event-bus.js'),
-      ]);
-      // keep the basket id for this tab, as the commerce boilerplate does
-      events.on('cart/data', (data) => {
-        if (data?.id) sessionStorage.setItem('DROPINS_CART_ID', data.id);
-        else sessionStorage.removeItem('DROPINS_CART_ID');
-      }, { eager: true });
-      cartApi.setEndpoint(CORE_FETCH_GRAPHQL);
-      await initializers.mountImmediately(cartApi.initialize, {
-        langDefinitions: { default: BASKET_LABELS },
-      });
-      return true;
-    })().catch((error) => {
-      // eslint-disable-next-line no-console
-      console.error('Basket unavailable', error);
-      return false;
-    });
-  }
-  return basketReady;
-}
-
-/**
- * Sets up the checkout and order drop-ins (guest checkout) once.
- * @returns {Promise<boolean>} true when the basket is available
- */
-let checkoutReady;
-export function initializeCheckout() {
-  if (!checkoutReady) {
-    checkoutReady = (async () => {
-      if (!await initializeBasket()) return false;
-      const [{ initializers }, checkoutApi, orderApi, accountApi] = await Promise.all([
-        import('@dropins/tools/initializer.js'),
-        import('@dropins/storefront-checkout/api.js'),
-        import('@dropins/storefront-order/api.js'),
-        import('@dropins/storefront-account/api.js'),
-      ]);
-      checkoutApi.setEndpoint(CORE_FETCH_GRAPHQL);
-      orderApi.setEndpoint(CORE_FETCH_GRAPHQL);
-      accountApi.setEndpoint(CORE_FETCH_GRAPHQL);
-      const langDefinitions = { default: BASKET_LABELS };
-      await Promise.all([
-        initializers.mountImmediately(checkoutApi.initialize, { langDefinitions }),
-        initializers.mountImmediately(accountApi.initialize, { langDefinitions }),
-        initializers.mountImmediately(orderApi.initialize, { langDefinitions }),
-      ]);
-      return true;
-    })().catch((error) => {
-      // eslint-disable-next-line no-console
-      console.error('Checkout unavailable', error);
-      return false;
-    });
-  }
-  return checkoutReady;
-}
-
 /**
  * Poppy wording for the basket drop-ins (British English: basket, not cart).
  * Keys follow the drop-ins' language definitions; anything not listed keeps
@@ -259,6 +222,80 @@ export const BASKET_LABELS = {
     },
   },
 };
+
+let basketReady;
+
+/**
+ * Sets up the basket (cart drop-in) against the commerce core endpoint once.
+ * Safe to call from every block that needs the basket.
+ * @returns {Promise<boolean>} true when a commerce core endpoint is configured
+ */
+export function initializeBasket() {
+  if (!basketReady) {
+    basketReady = (async () => {
+      if (!await initializeCommerce() || !coreReady) return false;
+      const { signedIn } = await customerSession();
+      // The drop-in merges an existing guest cart itself. Never treat the
+      // previous customer's cart as a guest cart after a switch or logout.
+      if (signedIn) localStorage.setItem(authenticatedKey, 'true');
+      const [{ initializers }, cartApi, { events }] = await Promise.all([
+        import('@dropins/tools/initializer.js'),
+        import('@dropins/storefront-cart/api.js'),
+        import('@dropins/tools/event-bus.js'),
+      ]);
+      // keep the basket id for this tab, as the commerce boilerplate does
+      events.on('cart/data', (data) => {
+        if (data?.id) sessionStorage.setItem('DROPINS_CART_ID', data.id);
+        else sessionStorage.removeItem('DROPINS_CART_ID');
+      }, { eager: true });
+      cartApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      events.emit('authenticated', signedIn);
+      await initializers.mountImmediately(cartApi.initialize, {
+        langDefinitions: { default: BASKET_LABELS },
+      });
+      return true;
+    })().catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Basket unavailable', error);
+      return false;
+    });
+  }
+  return basketReady;
+}
+
+/**
+ * Sets up the checkout and order drop-ins once.
+ * @returns {Promise<boolean>} true when the basket is available
+ */
+let checkoutReady;
+export function initializeCheckout() {
+  if (!checkoutReady) {
+    checkoutReady = (async () => {
+      if (!await initializeBasket()) return false;
+      const [{ initializers }, checkoutApi, orderApi, accountApi] = await Promise.all([
+        import('@dropins/tools/initializer.js'),
+        import('@dropins/storefront-checkout/api.js'),
+        import('@dropins/storefront-order/api.js'),
+        import('@dropins/storefront-account/api.js'),
+      ]);
+      checkoutApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      orderApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      accountApi.setEndpoint(CORE_FETCH_GRAPHQL);
+      const langDefinitions = { default: BASKET_LABELS };
+      await Promise.all([
+        initializers.mountImmediately(checkoutApi.initialize, { langDefinitions }),
+        initializers.mountImmediately(accountApi.initialize, { langDefinitions }),
+        initializers.mountImmediately(orderApi.initialize, { langDefinitions }),
+      ]);
+      return true;
+    })().catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Checkout unavailable', error);
+      return false;
+    });
+  }
+  return checkoutReady;
+}
 
 /**
  * Thumbnail slot for basket line items: ACCS holds no product images, so use

@@ -542,3 +542,16 @@ header nav .nav-basket-status {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.header .customer-session {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--body-font-size-xs);
+}
+
+.header .customer-session [type="submit"] {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: inherit;
+}
