@@ -4,7 +4,7 @@ import {
 } from '../../scripts/gate.js';
 
 const STEPS = ['Ordered', 'Packed', 'Dispatched', 'Delivered'];
-const CANCELLABLE = ['ordered', 'packed'];
+const CANCELLABLE = ['ordered', 'packed', 'pending', 'processing'];
 
 /**
  * One order, loaded from GET /api/orders/{ref}; the reference comes from the

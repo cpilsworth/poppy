@@ -72,7 +72,7 @@
   }
 }
 
-/* guest checkout only: sign-in belongs to the pa-oauth-gate Worker */
+/* sign-in belongs to the pa-oauth-gate Worker */
 .checkout .checkout-login-form__sign-in,
 .checkout .checkout-login-form__sign-out,
 .checkout .checkout-login .dropin-field__hint a {

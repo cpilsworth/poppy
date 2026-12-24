@@ -1,3 +1,5 @@
+// Clear the previous login's cart before the drop-ins read browser storage.
+import '../../scripts/cart-session.js';
 import { events } from '@dropins/tools/event-bus.js';
 import {
   createScopedSelector, createFragment, getCartAddress, isVirtualCart, setAddressOnCart,
@@ -13,6 +15,7 @@ import PlaceOrder from '@dropins/storefront-checkout/containers/PlaceOrder.js';
 import ServerError from '@dropins/storefront-checkout/containers/ServerError.js';
 import ShippingMethods from '@dropins/storefront-checkout/containers/ShippingMethods.js';
 import { render as AccountProvider } from '@dropins/storefront-account/render.js';
+import Addresses from '@dropins/storefront-account/containers/Addresses.js';
 import AddressForm from '@dropins/storefront-account/containers/AddressForm.js';
 import * as cartApi from '@dropins/storefront-cart/api.js';
 import { render as CartProvider } from '@dropins/storefront-cart/render.js';
@@ -25,7 +28,9 @@ import CustomerDetails from '@dropins/storefront-order/containers/CustomerDetail
 import OrderCostSummary from '@dropins/storefront-order/containers/OrderCostSummary.js';
 import OrderProductList from '@dropins/storefront-order/containers/OrderProductList.js';
 import { readRows } from '../../scripts/gate.js';
-import { initializeCheckout, commercePlaceholder, basketThumbnail } from '../../scripts/commerce.js';
+import {
+  initializeCheckout, commercePlaceholder, basketThumbnail, customerSession,
+} from '../../scripts/commerce.js';
 
 const LOGIN_FORM_NAME = 'login-form';
 const SHIPPING_FORM_NAME = 'selectedShippingAddress';
@@ -60,7 +65,7 @@ function layout() {
   `);
 }
 
-function addressForm(container, formRef, data, type) {
+function addressForm(container, formRef, data, type, signedIn) {
   const isShipping = type === 'shipping';
   const cartAddress = getCartAddress(data, type);
   const hasCartAddress = Boolean(isShipping ? data.shippingAddresses?.[0] : data.billingAddress);
@@ -68,6 +73,23 @@ function addressForm(container, formRef, data, type) {
   const estimate = isShipping ? estimateShippingCost({ debounceMs: DEBOUNCE_TIME }) : null;
   const storeConfig = checkoutApi.getStoreConfigCache();
   let first = true;
+  if (signedIn) {
+    return AccountProvider.render(Addresses, {
+      contextMode: 'checkout',
+      selectable: true,
+      selectShipping: isShipping,
+      selectBilling: !isShipping,
+      fieldIdPrefix: type,
+      formName: isShipping ? SHIPPING_FORM_NAME : BILLING_FORM_NAME,
+      forwardFormRef: formRef,
+      showSaveCheckBox: true,
+      withHeader: false,
+      hideActionFormButtons: true,
+      onAddressData: (values) => {
+        if (values) setOnCart(values);
+      },
+    })(container);
+  }
   return AccountProvider.render(AddressForm, {
     className: `checkout-${type}-form__address-form`,
     fieldIdPrefix: type,
@@ -119,7 +141,7 @@ async function renderConfirmation(block, orderData, wording) {
 }
 
 /**
- * Guest checkout, using the Adobe Commerce checkout, cart, account and order
+ * Guest or signed-in checkout, using the Adobe Commerce checkout, cart, account and order
  * drop-ins against ACCS. Sign-in is left to the pa-oauth-gate Worker, so the
  * email step never offers a Commerce sign-in. Authored rows (wording only):
  *   Empty    | text shown when the shop's basket service is not connected
@@ -146,6 +168,7 @@ export default async function decorate(block) {
     return;
   }
 
+  const { signedIn } = await customerSession();
   const redirectIfEmpty = (cart) => {
     if (events.lastPayload('order/placed')) return;
     if (cart === null || cart?.items?.length === 0) window.location.href = basketUrl;
@@ -160,13 +183,35 @@ export default async function decorate(block) {
   $('[data-step="billing"]').textContent = 'Billing address';
   block.append(fragment);
 
+  const login = block.querySelector('.checkout-login');
+  const gateForm = (label, action) => {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = action;
+    const button = document.createElement('button');
+    button.type = 'submit';
+    button.textContent = label;
+    form.append(button);
+    return form;
+  };
+  if (!signedIn) {
+    login.before(gateForm('Sign in', '/.auth/switch?returnTo=/checkout'));
+  } else {
+    login.hidden = true;
+    window.addEventListener('poppy-step-up', () => {
+      const step = gateForm('Verify your identity', '/.auth/step-up?returnTo=/checkout');
+      block.prepend(step);
+      step.querySelector('button').focus();
+    }, { once: true });
+  }
+
   const shippingFormRef = { current: null };
   const billingFormRef = { current: null };
   let shippingForm;
   let billingForm;
 
   const handleValidation = () => validateForms([
-    { name: LOGIN_FORM_NAME },
+    ...(!signedIn ? [{ name: LOGIN_FORM_NAME }] : []),
     { name: SHIPPING_FORM_NAME, ref: shippingFormRef },
     { name: BILLING_FORM_NAME, ref: billingFormRef },
   ]);
@@ -190,7 +235,7 @@ export default async function decorate(block) {
       routeCart: () => basketUrl,
       onCartProductsUpdate: (items) => cartApi.updateProductsFromCart(items).catch(() => {}),
     })(block.querySelector('.checkout-out-of-stock')),
-    CheckoutProvider.render(LoginForm, { name: LOGIN_FORM_NAME })(block.querySelector('.checkout-login')),
+    !signedIn && CheckoutProvider.render(LoginForm, { name: LOGIN_FORM_NAME })(block.querySelector('.checkout-login')),
     CheckoutProvider.render(BillToShippingAddress, {
       onChange: (checked) => {
         const values = events.lastPayload('checkout/addresses/billing');
@@ -216,10 +261,10 @@ export default async function decorate(block) {
       shippingForm = null;
       $shipping.replaceChildren();
     } else if (!shippingForm) {
-      shippingForm = await addressForm($shipping, shippingFormRef, data, 'shipping');
+      shippingForm = await addressForm($shipping, shippingFormRef, data, 'shipping', signedIn);
     }
     if (!billingForm) {
-      billingForm = await addressForm(block.querySelector('.checkout-billing-form'), billingFormRef, data, 'billing');
+      billingForm = await addressForm(block.querySelector('.checkout-billing-form'), billingFormRef, data, 'billing', signedIn);
     }
   };
 
