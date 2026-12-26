@@ -132,6 +132,8 @@ async function renderConfirmation(block, orderData, wording) {
   $('.checkout-confirmation-title').textContent = wording.thanks;
   $('.checkout-confirmation-number').textContent = `Order number ${orderData.number}`;
   block.replaceChildren(fragment);
+  // placeOrder only emits order/placed; the order containers wait for order/data.
+  events.emit('order/data', orderData);
   await Promise.all([
     OrderProvider.render(OrderStatus, { slots: { OrderActions: () => null } })(block.querySelector('.checkout-confirmation-status')),
     OrderProvider.render(CustomerDetails)(block.querySelector('.checkout-confirmation-customer')),
