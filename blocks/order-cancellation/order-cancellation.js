@@ -8,7 +8,9 @@ const CANCELLABLE = ['ordered', 'packed', 'pending', 'processing'];
 /**
  * Cancellation request for the order in the page URL (/orders/{ref}/cancel).
  * Loads the order with GET /api/orders/{ref}, then sends
- * POST /api/orders/{ref}/cancel and shows the gate's decision.
+ * POST /api/orders/{ref}/cancel. The ticked box on this page is the customer's
+ * confirmation, so their own request is then confirmed here. If the order has
+ * changed since it was shown, it waits for review at /account/security instead.
  * Authored rows hold wording only, never order data:
  *   Reasons | bulleted list of reasons
  *   Button  | button label
@@ -22,7 +24,7 @@ export default async function decorate(block) {
   const reasons = [...(rows.get('reasons')?.querySelectorAll('li') || [])]
     .map((li) => li.textContent.trim()).filter(Boolean);
   const pending = text('pending', '');
-  const buttonLabel = text('button', 'Request cancellation');
+  const buttonLabel = text('button', 'Cancel order');
   const empty = text('empty', 'We could not load this order, so it cannot be cancelled here. Find it in your orders, or contact us.');
   block.replaceChildren();
 
@@ -107,24 +109,43 @@ export default async function decorate(block) {
     e.preventDefault();
     if (!form.reportValidity()) return;
     submit.disabled = true;
-    submit.textContent = 'Sending…';
+    submit.textContent = 'Cancelling…';
     const reason = form.elements.reason?.value;
-    const decision = await callGate('POST', `/api/orders/${encodeURIComponent(order.id)}/cancel`, reason ? { reason } : {});
+    let decision = await callGate('POST', `/api/orders/${encodeURIComponent(order.id)}/cancel`, reason ? { reason } : {});
+    const approval = decision.data?.approval;
+    const confirming = decision.outcome === 'pending'
+      && approval?.requestedBy === 'direct'
+      && JSON.stringify(approval.order) === JSON.stringify(order);
+    if (confirming) {
+      decision = await callGate('POST', '/api/account/security', { kind: 'approve', id: approval.id });
+    }
+    // After confirming, only a refused sign-in proves that nothing reached the shop.
+    const uncertain = confirming && !['allowed', 'mfa', 'login'].includes(decision.outcome);
     const now = decision.data?.order;
     result.replaceChildren(gateNote(decision, {
       pending: pending || undefined,
       allowed: now?.status ? `Order ${now.id || order.id} is now ${now.status.toLowerCase()}.` : `Cancellation of order ${order.id} is confirmed.`,
       missing: `Order ${order.id} is not linked to your account.`,
       login: 'Sign in again to cancel this order.',
+      ...(uncertain && {
+        [decision.outcome]: `We could not confirm that order ${order.id} was cancelled. Check its status before trying again.`,
+      }),
     }));
+    if (uncertain) {
+      const check = document.createElement('a');
+      check.href = orderHref(order);
+      check.textContent = `Check order ${order.id}`;
+      result.append(check);
+    }
     if (decision.outcome === 'pending') {
       const review = document.createElement('a');
       review.href = '/account/security';
       review.textContent = 'Review cancellation';
       result.append(review);
     }
-    if (['pending', 'allowed'].includes(decision.outcome)) {
-      submit.textContent = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
+    if (uncertain || ['pending', 'allowed'].includes(decision.outcome)) {
+      if (uncertain) submit.textContent = 'Not confirmed';
+      else submit.textContent = decision.outcome === 'pending' ? 'Waiting for confirmation' : 'Cancelled';
       form.querySelectorAll('select, input').forEach((el) => { el.disabled = true; });
     } else {
       submit.disabled = false;
